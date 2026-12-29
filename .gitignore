@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+/pcb/source/router
+/pcb/source/out/
+/pcb/source/silk.json

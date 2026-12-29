@@ -1,0 +1,27 @@
+"""Pin constants — generated from spec.json. Do not edit by hand."""
+
+PIN_VOLUME_A = 0  # GP0 -> ENC1.A
+PIN_VOLUME_B = 1  # GP1 -> ENC1.B
+PIN_PAN_A = 2  # GP2 -> ENC2.A
+PIN_PAN_B = 3  # GP3 -> ENC2.B
+PIN_SEND_A = 4  # GP4 -> ENC3.A
+PIN_SEND_B = 5  # GP5 -> ENC3.B
+PIN_GAIN_A = 6  # GP6 -> ENC4.A
+PIN_GAIN_B = 7  # GP7 -> ENC4.B
+PIN_EQ_A = 8  # GP8 -> ENC5.A
+PIN_EQ_B = 9  # GP9 -> ENC5.B
+PIN_JOG_A = 10  # GP10 -> ENC6.A
+PIN_JOG_B = 11  # GP11 -> ENC6.B
+PIN_ROW1 = 21  # GP21 -> SW1.1
+PIN_COL1 = 12  # GP12 -> D1.K
+PIN_COL2 = 13  # GP13 -> D2.K
+PIN_COL3 = 14  # GP14 -> D3.K
+PIN_COL4 = 15  # GP15 -> D4.K
+PIN_ROW2 = 22  # GP22 -> SW5.1
+PIN_ROW3 = 26  # GP26 -> ENC1.S1
+PIN_ROW4 = 27  # GP27 -> ENC5.S1
+PIN_TFT_CS = 17  # GP17 -> TFT1.CS
+PIN_TFT_RST = 20  # GP20 -> TFT1.RESET
+PIN_TFT_DC = 16  # GP16 -> TFT1.A0
+PIN_TFT_MOSI = 19  # GP19 -> TFT1.SDA
+PIN_TFT_SCK = 18  # GP18 -> TFT1.SCK

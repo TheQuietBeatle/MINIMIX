@@ -1,0 +1,841 @@
+{
+  "project": "Mini Mix Desk",
+  "summary": "A 21 x 5 cm USB MIDI controller with 5 endless knobs, 8 buttons, a jog dial and a 1.8 inch screen that shows the five knob values.",
+  "board": "pico-w",
+  "firmware": "micropython",
+  "uses_wifi": false,
+  "libraries": [
+    "machine",
+    "framebuf",
+    "time",
+    "usb-device-midi (official micropython-lib package)"
+  ],
+  "behavior": "The board is a class-compliant USB MIDI device powered from USB. Wi-Fi stays off.\n- Knobs: each click changes that knob's value by 1 (by 4 when clicks are under 30 ms apart), limited to 0-127, and sends the value as an absolute control change (CC): Volume 20, Pan 21, Send 22, Gain 23, EQ 24. The MIDI channel is the page number.\n- PAGE steps through pages 1 to 4, so the five knobs hold 20 values. PAGE sends no MIDI.\n- Knob push: resets that value on the current page (Volume 100, Pan 64, Send 0, Gain 64, EQ 64) and sends it.\n- Buttons send CC value 127 on press and 0 on release, on channel 1: MUTE 102, SOLO 103, UNDO 104, PLAY 105, STOP 106, REC 107, LOOP 108, jog push 109.\n- Jog dial: relative CC 110 on channel 1, value 1 per click right and 127 per click left.\n- Screen, 160 x 128 landscape: page number, five rows with name, bar and value, and the last button or jog move at the bottom. A change is on screen within 100 ms.\n- CC 20-24 received from the computer on channels 1-4 update the matching value and the screen, and are not sent back. They are ignored for 0.3 s after that knob was last turned.\n- Pan is shown as L64 to C to R63; the other values as 0-127.\n- Holding PAGE while plugging in skips the MIDI start, as a way back in for editing.\n- Encoder A/B use both-edge interrupts with internal pull-ups, 4 counts per click. The matrix is scanned about every 2 ms by pulling one column low at a time with the other columns floating, rows use internal pull-ups, debounce is 8 ms.",
+  "constraints": [
+    "All inputs use the Pico's internal pull-ups; no external resistors are needed.",
+    "Create the SPI bus before setting up the data/command pin, because GP16 is also SPI0's default input pin."
+  ],
+  "acceptance": [
+    "The computer lists the desk as a USB MIDI device",
+    "One click right on Volume sends exactly one CC 20 message on channel 1 with the value up by 1",
+    "All five knob values are visible on the screen at the same time",
+    "Holding MUTE, SOLO and PLAY together reports only those three buttons",
+    "Pressing PAGE four times returns to page 1 with its values unchanged",
+    "Turning the jog dial left sends CC 110 with value 127"
+  ],
+  "components": [
+    {
+      "id": "ENC1",
+      "type": "encoder",
+      "label": "Volume knob",
+      "value": "EC11",
+      "pins": [
+        "A",
+        "B",
+        "C",
+        "S1",
+        "S2"
+      ],
+      "note": "D-shaft, 20 clicks, with push. Bare 5-leg part: C is the middle of the three legs, S1 and S2 are the pair on the other side"
+    },
+    {
+      "id": "ENC2",
+      "type": "encoder",
+      "label": "Pan knob",
+      "value": "EC11",
+      "pins": [
+        "A",
+        "B",
+        "C",
+        "S1",
+        "S2"
+      ],
+      "note": "D-shaft, 20 clicks, with push. Bare 5-leg part: C is the middle of the three legs, S1 and S2 are the pair on the other side"
+    },
+    {
+      "id": "ENC3",
+      "type": "encoder",
+      "label": "Send knob",
+      "value": "EC11",
+      "pins": [
+        "A",
+        "B",
+        "C",
+        "S1",
+        "S2"
+      ],
+      "note": "D-shaft, 20 clicks, with push. Bare 5-leg part: C is the middle of the three legs, S1 and S2 are the pair on the other side"
+    },
+    {
+      "id": "ENC4",
+      "type": "encoder",
+      "label": "Gain knob",
+      "value": "EC11",
+      "pins": [
+        "A",
+        "B",
+        "C",
+        "S1",
+        "S2"
+      ],
+      "note": "D-shaft, 20 clicks, with push. Bare 5-leg part: C is the middle of the three legs, S1 and S2 are the pair on the other side"
+    },
+    {
+      "id": "ENC5",
+      "type": "encoder",
+      "label": "EQ knob",
+      "value": "EC11",
+      "pins": [
+        "A",
+        "B",
+        "C",
+        "S1",
+        "S2"
+      ],
+      "note": "D-shaft, 20 clicks, with push. Bare 5-leg part: C is the middle of the three legs, S1 and S2 are the pair on the other side"
+    },
+    {
+      "id": "ENC6",
+      "type": "encoder",
+      "label": "Jog dial",
+      "value": "EC11",
+      "pins": [
+        "A",
+        "B",
+        "C",
+        "S1",
+        "S2"
+      ],
+      "note": "D-shaft, 20 clicks, with push. Bare 5-leg part: C is the middle of the three legs, S1 and S2 are the pair on the other side"
+    },
+    {
+      "id": "SW1",
+      "type": "button",
+      "label": "Mute button",
+      "value": "12x12x7.3 mm",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "note": "4-leg part: use two legs from diagonal corners"
+    },
+    {
+      "id": "D1",
+      "type": "diode",
+      "label": "Mute diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "SW2",
+      "type": "button",
+      "label": "Solo button",
+      "value": "12x12x7.3 mm",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "note": "4-leg part: use two legs from diagonal corners"
+    },
+    {
+      "id": "D2",
+      "type": "diode",
+      "label": "Solo diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "SW3",
+      "type": "button",
+      "label": "Page button",
+      "value": "12x12x7.3 mm",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "note": "4-leg part: use two legs from diagonal corners"
+    },
+    {
+      "id": "D3",
+      "type": "diode",
+      "label": "Page diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "SW4",
+      "type": "button",
+      "label": "Undo button",
+      "value": "12x12x7.3 mm",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "note": "4-leg part: use two legs from diagonal corners"
+    },
+    {
+      "id": "D4",
+      "type": "diode",
+      "label": "Undo diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "SW5",
+      "type": "button",
+      "label": "Play button",
+      "value": "12x12x7.3 mm",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "note": "4-leg part: use two legs from diagonal corners"
+    },
+    {
+      "id": "D5",
+      "type": "diode",
+      "label": "Play diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "SW6",
+      "type": "button",
+      "label": "Stop button",
+      "value": "12x12x7.3 mm",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "note": "4-leg part: use two legs from diagonal corners"
+    },
+    {
+      "id": "D6",
+      "type": "diode",
+      "label": "Stop diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "SW7",
+      "type": "button",
+      "label": "Rec button",
+      "value": "12x12x7.3 mm",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "note": "4-leg part: use two legs from diagonal corners"
+    },
+    {
+      "id": "D7",
+      "type": "diode",
+      "label": "Rec diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "SW8",
+      "type": "button",
+      "label": "Loop button",
+      "value": "12x12x7.3 mm",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "note": "4-leg part: use two legs from diagonal corners"
+    },
+    {
+      "id": "D8",
+      "type": "diode",
+      "label": "Loop diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "D9",
+      "type": "diode",
+      "label": "Volume push diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "D10",
+      "type": "diode",
+      "label": "Pan push diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "D11",
+      "type": "diode",
+      "label": "Send push diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "D12",
+      "type": "diode",
+      "label": "Gain push diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "D13",
+      "type": "diode",
+      "label": "Eq push diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "D14",
+      "type": "diode",
+      "label": "Jog push diode",
+      "value": "1N4148",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "note": "Stripe (K) goes to the column wire"
+    },
+    {
+      "id": "TFT1",
+      "type": "display",
+      "label": "ST7735 screen",
+      "value": "8-pin SPI",
+      "pins": [
+        "VCC",
+        "GND",
+        "CS",
+        "RESET",
+        "A0",
+        "SDA",
+        "SCK",
+        "LED"
+      ],
+      "current_ma": 60,
+      "note": "1.8 inch, 128 x 160. A0 is data/command, SDA is SPI data in. 60 mA is an allowance, the shop gives no figure"
+    }
+  ],
+  "connections": [
+    {
+      "from": "BOARD.GP0",
+      "to": "ENC1.A",
+      "mode": "digital_in",
+      "name": "VOLUME_A",
+      "purpose": "Volume knob turn, input with pull-up"
+    },
+    {
+      "from": "BOARD.GP1",
+      "to": "ENC1.B",
+      "mode": "digital_in",
+      "name": "VOLUME_B",
+      "purpose": "Volume knob turn, input with pull-up"
+    },
+    {
+      "from": "BOARD.GND",
+      "to": "ENC1.C",
+      "mode": "gnd",
+      "purpose": "Volume knob common"
+    },
+    {
+      "from": "BOARD.GP2",
+      "to": "ENC2.A",
+      "mode": "digital_in",
+      "name": "PAN_A",
+      "purpose": "Pan knob turn, input with pull-up"
+    },
+    {
+      "from": "BOARD.GP3",
+      "to": "ENC2.B",
+      "mode": "digital_in",
+      "name": "PAN_B",
+      "purpose": "Pan knob turn, input with pull-up"
+    },
+    {
+      "from": "BOARD.GND",
+      "to": "ENC2.C",
+      "mode": "gnd",
+      "purpose": "Pan knob common"
+    },
+    {
+      "from": "BOARD.GP4",
+      "to": "ENC3.A",
+      "mode": "digital_in",
+      "name": "SEND_A",
+      "purpose": "Send knob turn, input with pull-up"
+    },
+    {
+      "from": "BOARD.GP5",
+      "to": "ENC3.B",
+      "mode": "digital_in",
+      "name": "SEND_B",
+      "purpose": "Send knob turn, input with pull-up"
+    },
+    {
+      "from": "BOARD.GND",
+      "to": "ENC3.C",
+      "mode": "gnd",
+      "purpose": "Send knob common"
+    },
+    {
+      "from": "BOARD.GP6",
+      "to": "ENC4.A",
+      "mode": "digital_in",
+      "name": "GAIN_A",
+      "purpose": "Gain knob turn, input with pull-up"
+    },
+    {
+      "from": "BOARD.GP7",
+      "to": "ENC4.B",
+      "mode": "digital_in",
+      "name": "GAIN_B",
+      "purpose": "Gain knob turn, input with pull-up"
+    },
+    {
+      "from": "BOARD.GND",
+      "to": "ENC4.C",
+      "mode": "gnd",
+      "purpose": "Gain knob common"
+    },
+    {
+      "from": "BOARD.GP8",
+      "to": "ENC5.A",
+      "mode": "digital_in",
+      "name": "EQ_A",
+      "purpose": "EQ knob turn, input with pull-up"
+    },
+    {
+      "from": "BOARD.GP9",
+      "to": "ENC5.B",
+      "mode": "digital_in",
+      "name": "EQ_B",
+      "purpose": "EQ knob turn, input with pull-up"
+    },
+    {
+      "from": "BOARD.GND",
+      "to": "ENC5.C",
+      "mode": "gnd",
+      "purpose": "EQ knob common"
+    },
+    {
+      "from": "BOARD.GP10",
+      "to": "ENC6.A",
+      "mode": "digital_in",
+      "name": "JOG_A",
+      "purpose": "Jog dial turn, input with pull-up"
+    },
+    {
+      "from": "BOARD.GP11",
+      "to": "ENC6.B",
+      "mode": "digital_in",
+      "name": "JOG_B",
+      "purpose": "Jog dial turn, input with pull-up"
+    },
+    {
+      "from": "BOARD.GND",
+      "to": "ENC6.C",
+      "mode": "gnd",
+      "purpose": "Jog dial common"
+    },
+    {
+      "from": "BOARD.GP21",
+      "to": "SW1.1",
+      "mode": "digital_in",
+      "net": "ROW1",
+      "name": "ROW1",
+      "purpose": "Row 1, input with pull-up"
+    },
+    {
+      "from": "SW1.2",
+      "to": "D1.A",
+      "purpose": "Mute switch to its diode"
+    },
+    {
+      "from": "D1.K",
+      "to": "BOARD.GP12",
+      "mode": "digital_out",
+      "net": "COL1",
+      "name": "COL1",
+      "purpose": "Column 1, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.GP21",
+      "to": "SW2.1",
+      "mode": "digital_in",
+      "net": "ROW1",
+      "name": "ROW1",
+      "purpose": "Row 1, input with pull-up"
+    },
+    {
+      "from": "SW2.2",
+      "to": "D2.A",
+      "purpose": "Solo switch to its diode"
+    },
+    {
+      "from": "D2.K",
+      "to": "BOARD.GP13",
+      "mode": "digital_out",
+      "net": "COL2",
+      "name": "COL2",
+      "purpose": "Column 2, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.GP21",
+      "to": "SW3.1",
+      "mode": "digital_in",
+      "net": "ROW1",
+      "name": "ROW1",
+      "purpose": "Row 1, input with pull-up"
+    },
+    {
+      "from": "SW3.2",
+      "to": "D3.A",
+      "purpose": "Page switch to its diode"
+    },
+    {
+      "from": "D3.K",
+      "to": "BOARD.GP14",
+      "mode": "digital_out",
+      "net": "COL3",
+      "name": "COL3",
+      "purpose": "Column 3, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.GP21",
+      "to": "SW4.1",
+      "mode": "digital_in",
+      "net": "ROW1",
+      "name": "ROW1",
+      "purpose": "Row 1, input with pull-up"
+    },
+    {
+      "from": "SW4.2",
+      "to": "D4.A",
+      "purpose": "Undo switch to its diode"
+    },
+    {
+      "from": "D4.K",
+      "to": "BOARD.GP15",
+      "mode": "digital_out",
+      "net": "COL4",
+      "name": "COL4",
+      "purpose": "Column 4, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.GP22",
+      "to": "SW5.1",
+      "mode": "digital_in",
+      "net": "ROW2",
+      "name": "ROW2",
+      "purpose": "Row 2, input with pull-up"
+    },
+    {
+      "from": "SW5.2",
+      "to": "D5.A",
+      "purpose": "Play switch to its diode"
+    },
+    {
+      "from": "D5.K",
+      "to": "BOARD.GP12",
+      "mode": "digital_out",
+      "net": "COL1",
+      "name": "COL1",
+      "purpose": "Column 1, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.GP22",
+      "to": "SW6.1",
+      "mode": "digital_in",
+      "net": "ROW2",
+      "name": "ROW2",
+      "purpose": "Row 2, input with pull-up"
+    },
+    {
+      "from": "SW6.2",
+      "to": "D6.A",
+      "purpose": "Stop switch to its diode"
+    },
+    {
+      "from": "D6.K",
+      "to": "BOARD.GP13",
+      "mode": "digital_out",
+      "net": "COL2",
+      "name": "COL2",
+      "purpose": "Column 2, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.GP22",
+      "to": "SW7.1",
+      "mode": "digital_in",
+      "net": "ROW2",
+      "name": "ROW2",
+      "purpose": "Row 2, input with pull-up"
+    },
+    {
+      "from": "SW7.2",
+      "to": "D7.A",
+      "purpose": "Rec switch to its diode"
+    },
+    {
+      "from": "D7.K",
+      "to": "BOARD.GP14",
+      "mode": "digital_out",
+      "net": "COL3",
+      "name": "COL3",
+      "purpose": "Column 3, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.GP22",
+      "to": "SW8.1",
+      "mode": "digital_in",
+      "net": "ROW2",
+      "name": "ROW2",
+      "purpose": "Row 2, input with pull-up"
+    },
+    {
+      "from": "SW8.2",
+      "to": "D8.A",
+      "purpose": "Loop switch to its diode"
+    },
+    {
+      "from": "D8.K",
+      "to": "BOARD.GP15",
+      "mode": "digital_out",
+      "net": "COL4",
+      "name": "COL4",
+      "purpose": "Column 4, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.GP26",
+      "to": "ENC1.S1",
+      "mode": "digital_in",
+      "net": "ROW3",
+      "name": "ROW3",
+      "purpose": "Row 3, input with pull-up"
+    },
+    {
+      "from": "ENC1.S2",
+      "to": "D9.A",
+      "purpose": "Volume switch to its diode"
+    },
+    {
+      "from": "D9.K",
+      "to": "BOARD.GP12",
+      "mode": "digital_out",
+      "net": "COL1",
+      "name": "COL1",
+      "purpose": "Column 1, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.GP26",
+      "to": "ENC2.S1",
+      "mode": "digital_in",
+      "net": "ROW3",
+      "name": "ROW3",
+      "purpose": "Row 3, input with pull-up"
+    },
+    {
+      "from": "ENC2.S2",
+      "to": "D10.A",
+      "purpose": "Pan switch to its diode"
+    },
+    {
+      "from": "D10.K",
+      "to": "BOARD.GP13",
+      "mode": "digital_out",
+      "net": "COL2",
+      "name": "COL2",
+      "purpose": "Column 2, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.GP26",
+      "to": "ENC3.S1",
+      "mode": "digital_in",
+      "net": "ROW3",
+      "name": "ROW3",
+      "purpose": "Row 3, input with pull-up"
+    },
+    {
+      "from": "ENC3.S2",
+      "to": "D11.A",
+      "purpose": "Send switch to its diode"
+    },
+    {
+      "from": "D11.K",
+      "to": "BOARD.GP14",
+      "mode": "digital_out",
+      "net": "COL3",
+      "name": "COL3",
+      "purpose": "Column 3, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.GP26",
+      "to": "ENC4.S1",
+      "mode": "digital_in",
+      "net": "ROW3",
+      "name": "ROW3",
+      "purpose": "Row 3, input with pull-up"
+    },
+    {
+      "from": "ENC4.S2",
+      "to": "D12.A",
+      "purpose": "Gain switch to its diode"
+    },
+    {
+      "from": "D12.K",
+      "to": "BOARD.GP15",
+      "mode": "digital_out",
+      "net": "COL4",
+      "name": "COL4",
+      "purpose": "Column 4, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.GP27",
+      "to": "ENC5.S1",
+      "mode": "digital_in",
+      "net": "ROW4",
+      "name": "ROW4",
+      "purpose": "Row 4, input with pull-up"
+    },
+    {
+      "from": "ENC5.S2",
+      "to": "D13.A",
+      "purpose": "Eq switch to its diode"
+    },
+    {
+      "from": "D13.K",
+      "to": "BOARD.GP12",
+      "mode": "digital_out",
+      "net": "COL1",
+      "name": "COL1",
+      "purpose": "Column 1, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.GP27",
+      "to": "ENC6.S1",
+      "mode": "digital_in",
+      "net": "ROW4",
+      "name": "ROW4",
+      "purpose": "Row 4, input with pull-up"
+    },
+    {
+      "from": "ENC6.S2",
+      "to": "D14.A",
+      "purpose": "Jog switch to its diode"
+    },
+    {
+      "from": "D14.K",
+      "to": "BOARD.GP13",
+      "mode": "digital_out",
+      "net": "COL2",
+      "name": "COL2",
+      "purpose": "Column 2, pulled low while it is read"
+    },
+    {
+      "from": "BOARD.3V3",
+      "to": "TFT1.VCC",
+      "mode": "power",
+      "purpose": "Screen power"
+    },
+    {
+      "from": "BOARD.GND",
+      "to": "TFT1.GND",
+      "mode": "gnd",
+      "purpose": "Screen ground"
+    },
+    {
+      "from": "BOARD.GP17",
+      "to": "TFT1.CS",
+      "mode": "digital_out",
+      "name": "TFT_CS",
+      "purpose": "Screen select"
+    },
+    {
+      "from": "BOARD.GP20",
+      "to": "TFT1.RESET",
+      "mode": "digital_out",
+      "name": "TFT_RST",
+      "purpose": "Screen reset"
+    },
+    {
+      "from": "BOARD.GP16",
+      "to": "TFT1.A0",
+      "mode": "digital_out",
+      "name": "TFT_DC",
+      "purpose": "Data or command"
+    },
+    {
+      "from": "BOARD.GP19",
+      "to": "TFT1.SDA",
+      "mode": "spi",
+      "name": "TFT_MOSI",
+      "purpose": "SPI0 data out"
+    },
+    {
+      "from": "BOARD.GP18",
+      "to": "TFT1.SCK",
+      "mode": "spi",
+      "name": "TFT_SCK",
+      "purpose": "SPI0 clock"
+    },
+    {
+      "from": "BOARD.3V3",
+      "to": "TFT1.LED",
+      "mode": "power",
+      "purpose": "Backlight always on"
+    }
+  ]
+}
