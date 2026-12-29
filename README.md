@@ -1,4 +1,4 @@
-# MINIMIX
+# MINIMIX V1
 
 A 21 x 5 cm USB MIDI desk for mixing music, built around a Raspberry Pi Pico W: 5 endless knobs, 8 buttons, a jog dial and a 1.8 inch screen that shows the knob values.
 
