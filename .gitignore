@@ -4,3 +4,4 @@ __pycache__/
 /pcb/source/router
 /pcb/source/out/
 /pcb/source/silk.json
+node_modules/

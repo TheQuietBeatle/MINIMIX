@@ -2,6 +2,8 @@
 
 A 21 x 5 cm USB MIDI desk for mixing music, built around a Raspberry Pi Pico W: 5 endless knobs, 8 buttons, a jog dial and a 1.8 inch screen that shows the knob values.
 
+With Nuendo 14 the screen shows the selected track's name and real values: see [`nuendo/`](nuendo/README.md). Without that script the desk sends the plain MIDI [listed below](#midi).
+
 ![Main board, top and bottom](pcb/preview.png)
 
 ## What is here
@@ -9,8 +11,10 @@ A 21 x 5 cm USB MIDI desk for mixing music, built around a Raspberry Pi Pico W: 
 | Folder | Contents |
 |---|---|
 | [`firmware/`](firmware) | MicroPython code for the Pico W. All three files go on the board. |
+| [`nuendo/`](nuendo) | The Nuendo 14 MIDI Remote script. [Its README](nuendo/README.md) has the setup steps and the controls. |
 | [`wiring/`](wiring) | Every wire, numbered ([`wiring.md`](wiring/wiring.md)), and the diagrams. `spec.json` is the source for the pins, the diagrams and the circuit board. |
 | [`pcb/`](pcb) | The circuit board: gerbers to order, Fusion files, a paper test sheet, and the scripts that generate them. Start with [its README](pcb/README.md). |
+| [`tests/`](tests) | Checks for the firmware and the Nuendo script against simulated hardware. |
 
 ## Put the firmware on
 
@@ -22,6 +26,8 @@ A 21 x 5 cm USB MIDI desk for mixing music, built around a Raspberry Pi Pico W: 
 To edit the files later, hold PAGE while plugging in. That starts the desk without MIDI.
 
 ## MIDI
+
+This is what the desk sends when the Nuendo script is not running.
 
 | Control | Message |
 |---|---|
@@ -54,7 +60,7 @@ Each switch sits between its row wire and a 1N4148 diode. The diode's stripe goe
 
 ## Status
 
-Not yet tried on real hardware or in a DAW. The firmware has only run against a simulated Pico W, and the board has not been made. Have someone who knows electronics look over the wiring and the board before you power or order anything.
+Not yet tried on real hardware, in real Nuendo or in any other DAW. The firmware has only run against a simulated Pico W, the Nuendo script only against a small stand-in for Nuendo, and the board has not been made. Have someone who knows electronics look over the wiring and the board before you power or order anything.
 
 ## Licence
 
